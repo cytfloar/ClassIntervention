@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive CBT Model: Pediatric Social Anxiety</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --highlight: #e74c3c;
+            --node-bg: #fff3cd;
+            --node-border: #ffe69c;
+            --text: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+        }
+
+        .dashboard {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .controls {
+            flex: 0 0 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+        }
+
+        .panel h3 {
+            margin-top: 0;
+            font-size: 16px;
+            color: var(--primary);
+            border-bottom: 2px solid #e9ecef;
+            padding-bottom: 10px;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 15px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        button:hover { background: var(--accent); }
+        button.active { background: var(--highlight); }
+
+        .slider-group {
+            margin-bottom: 15px;
+        }
+
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            background: #fafafa;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        svg {
+            width: 100%;
+            height: 650px;
+        }
+
+        .box {
+            background: var(--node-bg);
+            border: 2px solid var(--node-border);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            transition: all 0.3s ease;
+        }
+
+        .box.circle {
+            border-radius: 50%;
+            padding: 20px;
+        }
+
+        /* SVG path styling */
+        path {
+            fill: none;
+            stroke: #95a5a6;
+            stroke-width: 2px;
+            transition: all 0.3s ease;
+        }
+
+        /* Dynamic Classes via JS */
+        .dim { opacity: 0.2; }
+        .highlight-path { stroke: var(--highlight) !important; }
+        .highlight-box { border-color: var(--highlight) !important; box-shadow: 0 0 15px rgba(231, 76, 60, 0.4); }
+
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div class="controls">
+        <div class="panel">
+            <h3>Presentation Phases</h3>
+            <div class="btn-group">
+                <button id="btn-trigger" onclick="setView('trigger')">1. Trigger Phase</button>
+                <button id="btn-cycle" onclick="setView('cycle')">2. Maintenance Cycle</button>
+                <button id="btn-full" class="active" onclick="setView('full')">3. Full Populated Model</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Simulate Reinforcement</h3>
+            <p style="font-size: 12px; color: #666; margin-top: 0;">Adjust the sliders to see how internal symptoms strengthen the cycle.</p>
+            
+            <div class="slider-group">
+                <label>Self-Scrutiny Level <span id="val-self">50%</span></label>
+                <input type="range" id="slide-self" min="1" max="10" value="5" oninput="updateSliders()">
+            </div>
+            
+            <div class="slider-group">
+                <label>Anxiety (Somatic) <span id="val-anx">50%</span></label>
+                <input type="range" id="slide-anx" min="1" max="10" value="5" oninput="updateSliders()">
+            </div>
+
+            <div class="slider-group">
+                <label>Safety Behaviors <span id="val-safe">50%</span></label>
+                <input type="range" id="slide-safe" min="1" max="10" value="5" oninput="updateSliders()">
+            </div>
+        </div>
+    </div>
+
+    <div class="canvas-container">
+        <svg viewBox="0 0 800 650" id="model-svg">
+            <defs>
+                <marker id="arrow-standard" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                    <polygon points="0 0, 10 3.5, 0 7" fill="#95a5a6" />
+                </marker>
+                <marker id="arrow-highlight" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                    <polygon points="0 0, 10 3.5, 0 7" fill="#e74c3c" />
+                </marker>
+            </defs>
+
+            <g id="paths-layer">
+                <path id="p-sit-bel" d="M 400 70 L 400 105" marker-end="url(#arrow-standard)"/>
+                <path id="p-bel-thr" d="M 400 170 L 400 205" marker-end="url(#arrow-standard)"/>
+                
+                <path id="p-thr-self" d="M 380 280 L 380 345" marker-end="url(#arrow-standard)"/>
+                <path id="p-self-thr" d="M 420 350 L 420 285" marker-end="url(#arrow-standard)"/>
+                
+                <path id="p-thr-anx" d="M 520 280 L 640 460" marker-end="url(#arrow-standard)"/>
+                <path id="p-thr-safe" d="M 280 280 L 160 460" marker-end="url(#arrow-standard)"/>
+                
+                <path id="p-anx-self" d="M 580 480 L 490 440" marker-end="url(#arrow-standard)"/>
+                <path id="p-safe-self" d="M 220 480 L 310 440" marker-end="url(#arrow-standard)"/>
+            </g>
+
+            <g id="nodes-layer">
+                <foreignObject id="n-sit" x="250" y="20" width="300" height="50">
+                    <div xmlns="http://www.w3.org/1999/xhtml" class="box">Situation: Giving an oral history presentation</div>
+                </foreignObject>
+
+                <foreignObject id="n-bel" x="250" y="110" width="300" height="60">
+                    <div xmlns="http://www.w3.org/1999/xhtml" class="box">Beliefs: "If I fumble, they will laugh at me."</div>
+                </foreignObject>
+
+                <foreignObject id="n-thr" x="200" y="210" width="400" height="70">
+                    <div xmlns="http://www.w3.org/1999/xhtml" class="box">Current Social Threat:<br/>"They are scrutinizing me, waiting for me to fail."</div>
+                </foreignObject>
+
+                <foreignObject id="n-self" x="310" y="350" width="180" height="180">
+                    <div xmlns="http://www.w3.org/1999/xhtml" class="box circle">Self as Social Object:<br/><br/>(Mental image: Blushing, trembling, humiliated)</div>
+                </foreignObject>
+
+                <foreignObject id="n-safe" x="40" y="465" width="220" height="90">
+                    <div xmlns="http://www.w3.org/1999/xhtml" class="box">Safety Behaviors:<br/><br/>Avoid eye contact, hold podium tightly.</div>
+                </foreignObject>
+
+                <foreignObject id="n-anx" x="540" y="465" width="220" height="90">
+                    <div xmlns="http://www.w3.org/1999/xhtml" class="box">Anxiety Symptoms:<br/><br/>Racing heart, sweating, mind goes blank.</div>
+                </foreignObject>
+            </g>
+        </svg>
+    </div>
+</div>
+
+<script>
+    // Elements Grouping for View Toggling
+    const topNodes = ['n-sit', 'n-bel'];
+    const topPaths = ['p-sit-bel', 'p-bel-thr'];
+    
+    const cycleNodes = ['n-thr', 'n-self', 'n-safe', 'n-anx'];
+    const cyclePaths = ['p-thr-self', 'p-self-thr', 'p-thr-anx', 'p-thr-safe', 'p-anx-self', 'p-safe-self'];
+
+    let currentView = 'full';
+
+    function setView(view) {
+        currentView = view;
+        
+        // Update Buttons
+        document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('btn-' + view).classList.add('active');
+
+        // Reset everything to normal opacity
+        document.querySelectorAll('foreignObject, path').forEach(el => el.classList.remove('dim'));
+
+        if (view === 'trigger') {
+            cycleNodes.filter(id => id !== 'n-thr').forEach(id => document.getElementById(id).classList.add('dim'));
+            cyclePaths.forEach(id => document.getElementById(id).classList.add('dim'));
+        } 
+        else if (view === 'cycle') {
+            topNodes.forEach(id => document.getElementById(id).classList.add('dim'));
+            topPaths.forEach(id => document.getElementById(id).classList.add('dim'));
+        }
+
+        updateSliders(); // Reapply slider effects based on view
+    }
+
+    function updateSliders() {
+        if (currentView === 'trigger') return; // Don't show reinforcement in trigger phase
+
+        const selfVal = parseInt(document.getElementById('slide-self').value);
+        const anxVal = parseInt(document.getElementById('slide-anx').value);
+        const safeVal = parseInt(document.getElementById('slide-safe').value);
+
+        // Update Text Percentages
+        document.getElementById('val-self').innerText = (selfVal * 10) + '%';
+        document.getElementById('val-anx').innerText = (anxVal * 10) + '%';
+        document.getElementById('val-safe').innerText = (safeVal * 10) + '%';
+
+        // Helper function to apply dynamic stroke width and color
+        const stylePath = (id, value) => {
+            const el = document.getElementById(id);
+            if (!el.classList.contains('dim')) {
+                el.style.strokeWidth = (2 + (value * 0.5)) + 'px';
+                if (value > 6) {
+                    el.classList.add('highlight-path');
+                    el.setAttribute('marker-end', 'url(#arrow-highlight)');
+                } else {
+                    el.classList.remove('highlight-path');
+                    el.setAttribute('marker-end', 'url(#arrow-standard)');
+                }
+            }
+        };
+
+        // Apply to paths
+        stylePath('p-self-thr', selfVal);
+        stylePath('p-thr-self', selfVal);
+        stylePath('p-anx-self', anxVal);
+        stylePath('p-safe-self', safeVal);
+
+        // Highlight boxes if severity is high
+        const styleBox = (id, value) => {
+            const box = document.getElementById(id).querySelector('.box');
+            if (value > 7 && !document.getElementById(id).classList.contains('dim')) {
+                box.classList.add('highlight-box');
+            } else {
+                box.classList.remove('highlight-box');
+            }
+        };
+
+        styleBox('n-self', selfVal);
+        styleBox('n-anx', anxVal);
+        styleBox('n-safe', safeVal);
+    }
+
+    // Initialize
+    setView('full');
+</script>
+
+</body>
+</html>
